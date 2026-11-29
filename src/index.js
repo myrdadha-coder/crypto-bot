@@ -67,7 +67,7 @@ export default {
       if (url.pathname === "/api/demo/transfer" && request.method === "POST") {
         const body=await request.json().catch(()=>({}));
         const recipient=String(body.recipient||"").trim(),currency=String(body.currency||"").toUpperCase(),amount=Number(body.amount);
-        if(!/^\\d{5,20}$/.test(recipient)||recipient===userId||!currencies.includes(currency)||!Number.isFinite(amount)||amount<=0||amount>1e12||Math.round(amount*1e8)/1e8!==amount)return demoJson({error:"Проверь Telegram ID, валюту и сумму."},request,{status:400});
+        if(!/^\d{5,20}$/.test(recipient)||recipient===userId||!currencies.includes(currency)||!Number.isFinite(amount)||amount<=0||amount>1e12||Math.round(amount*1e8)/1e8!==amount)return demoJson({error:"Проверь Telegram ID, валюту и сумму."},request,{status:400});
         const target=await env.DB.prepare("SELECT user_id FROM users WHERE user_id=?").bind(recipient).first();
         if(!target)return demoJson({error:"Получатель ещё не запускал этого бота."},request,{status:404});
         const now=Date.now(),details=JSON.stringify({recipient});
