@@ -24,8 +24,14 @@ async function apiDemo(path, body) {
 function money(n){return Number(n||0).toLocaleString("ru-RU",{maximumFractionDigits:6});}
 
 function historyTypeLabel(kind){
- const labels={demo_card_topup:"Пополнение",demo_purchase:"Покупка USDT"};
- return labels[kind]||String(kind||"Операция");
+ const labels={
+  demo_card_topup:"Пополнение",demo_purchase:"Покупка USDT",
+  transfer_out:"Перевод отправлен",transfer_in:"Перевод получен",
+  swap_out:"Обмен · списание",swap_in:"Обмен · получение",
+  p2p_offer_lock:"Актив зарезервирован",p2p_offer_return:"Возврат актива",
+  p2p_buy:"Покупка в P2P",p2p_sell:"Продажа в P2P"
+ };
+ return labels[kind]||String(kind||"Операция").replaceAll("_"," ");
 }
 function renderDemoHistory(){
  const root=document.getElementById("historyTransactions"),empty=document.getElementById("historyEmpty");
@@ -46,9 +52,11 @@ function renderDemoHistory(){
  });
  root.innerHTML=rows.map(item=>{
   const amount=Number(item.amount)||0,currency=escapeDemoHtml(item.currency||"");
+  const outgoing=["transfer_out","swap_out","p2p_offer_lock"].includes(String(item.kind||""));
+  const shownAmount=outgoing?-Math.abs(amount):Math.abs(amount);
   const title=escapeDemoHtml(historyTypeLabel(item.kind));
   const date=Number(item.created_at)?new Date(Number(item.created_at)).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-  return '<div class="history-row"><div class="history-row-info"><b>'+title+'</b><small>'+escapeDemoHtml(date)+' · '+currency+'</small></div><strong class="'+(amount>=0?"history-positive":"history-negative")+'">'+(amount>0?"+":"")+money(amount)+' '+currency+'</strong></div>';
+  return '<div class="history-row"><div class="history-row-info"><b>'+title+'</b><small>'+escapeDemoHtml(date)+' · '+currency+'</small></div><strong class="'+(shownAmount>=0?"history-positive":"history-negative")+'">'+(shownAmount>0?"+":"")+money(shownAmount)+' '+currency+'</strong></div>';
  }).join("");
  empty.hidden=rows.length>0;
  empty.querySelector("span").textContent=rows.length?"":demoHistoryCache.length?"По выбранным фильтрам операций нет.":"Транзакций пока нет.";
@@ -70,6 +78,14 @@ async function refreshDemoState(){
     const state=await apiDemo("state");
     demoBalances=state.balances||{};demoOffersCache=state.offers||[];demoMyOffersCache=state.myOffers||[];
     refreshWalletAssetBalances();
+    const sendBalance=money(demoBalances[sendAsset]||0)+" "+sendAsset;
+    const sendAssetBalance=document.getElementById("sendAssetBalance");
+    const sendAvailable=document.getElementById("sendAvailable");
+    if(sendAssetBalance)sendAssetBalance.textContent=sendBalance;
+    if(sendAvailable)sendAvailable.textContent=sendBalance;
+    const withdrawAvailable=document.getElementById("withdrawAvailable");
+    if(withdrawAvailable)withdrawAvailable.textContent=money(demoBalances[withdrawAsset]||0)+" "+withdrawAsset;
+    calculateSwap();
     renderP2P();
   }catch(e){console.warn("Demo state unavailable:",e.message);}
 }
@@ -1106,7 +1122,7 @@ button:focus-visible,.setting:focus-visible{outline:2px solid #55b9ed;outline-of
  <div class="swap-main-row swap-output-row"><button class="swap-asset" type="button" onclick="chooseSwapAsset('to')"><span class="coin sol">≋</span><strong>SOL <i>›</i></strong></button><output class="swap-output" id="swapResult">0</output></div>
  <button class="primary swap-continue" onclick="submitSwap()">Продолжить</button>
 </section>
-<section class="screen" id="p2p"><div class="p2p-landing"><div class="p2p-brand-icon"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M17 31V22a7 7 0 0 1 7-7h16M47 33v9a7 7 0 0 1-7 7H24" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="47" r="5" fill="currentColor"/><circle cx="47" cy="17" r="5" fill="currentColor"/><circle cx="27" cy="27" r="3" fill="currentColor"/><circle cx="37" cy="37" r="3" fill="currentColor"/></svg></div><h1>P2P Маркет</h1><p>Здесь вы можете купить или продать криптовалюту переводом на карту или электронный кошелёк.</p><div class="p2p-cta-row"><button type="button" onclick="openP2PAction('buy')"><span>↙</span> Купить</button><button type="button" onclick="openP2PAction('sell')"><span>↗</span> Продать</button></div></div><button class="p2p-my-profile" type="button" onclick="openScreen('profile')"><span class="p2p-user-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span>Мой профиль</span><span class="arr">›</span></button><div class="p2p-account-tabs" id="p2pTabs"><button class="selected" data-kind="deals">Мои сделки</button><button data-kind="offers">Объявления</button></div><div class="p2p-filters" aria-label="Фильтры"><button class="filter">Статус⌄</button><button class="filter">Тип⌄</button><button class="filter">Монета⌄</button><button class="filter">Способ оплаты⌄</button></div><div class="p2p-empty-state" id="p2pEmpty"><svg viewBox="0 0 100 112" aria-hidden="true"><path d="M19 5h39l25 25v67a9 9 0 0 1-9 9H19a9 9 0 0 1-9-9V14a9 9 0 0 1 9-9Z" fill="#293541" stroke="#52606d" stroke-width="2"/><path d="M58 5v20a6 6 0 0 0 6 6h19" fill="none" stroke="#52606d" stroke-width="2"/><path d="m29 54 8-8 8 8-8 8Zm20 0h15M29 72h36M29 82h27" fill="none" stroke="#66727d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="p2pEmptyText">Сделок пока нет.</span></div><div class="p2p-list" id="p2pOffers" hidden></div></section>
+<section class="screen" id="p2p"><div class="p2p-landing"><div class="p2p-brand-icon"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M17 31V22a7 7 0 0 1 7-7h16M47 33v9a7 7 0 0 1-7 7H24" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="47" r="5" fill="currentColor"/><circle cx="47" cy="17" r="5" fill="currentColor"/><circle cx="27" cy="27" r="3" fill="currentColor"/><circle cx="37" cy="37" r="3" fill="currentColor"/></svg></div><h1>P2P Маркет</h1><p>Здесь вы можете купить или продать криптовалюту переводом на карту или электронный кошелёк.</p><div class="p2p-cta-row"><button type="button" onclick="openP2PAction('buy')"><span>↙</span> Купить</button><button type="button" onclick="openP2PAction('sell')"><span>↗</span> Продать</button></div></div><button class="p2p-my-profile" type="button" onclick="openScreen('profile')"><span class="p2p-user-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span>Мой профиль</span><span class="arr">›</span></button><div class="p2p-account-tabs" id="p2pTabs"><button class="selected" data-kind="deals">Мои объявления</button><button data-kind="offers">Объявления</button></div><div class="p2p-filters" aria-label="Фильтры"><button class="filter">Статус⌄</button><button class="filter">Тип⌄</button><button class="filter">Монета⌄</button><button class="filter">Способ оплаты⌄</button></div><div class="p2p-empty-state" id="p2pEmpty"><svg viewBox="0 0 100 112" aria-hidden="true"><path d="M19 5h39l25 25v67a9 9 0 0 1-9 9H19a9 9 0 0 1-9-9V14a9 9 0 0 1 9-9Z" fill="#293541" stroke="#52606d" stroke-width="2"/><path d="M58 5v20a6 6 0 0 0 6 6h19" fill="none" stroke="#52606d" stroke-width="2"/><path d="m29 54 8-8 8 8-8 8Zm20 0h15M29 72h36M29 82h27" fill="none" stroke="#66727d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="p2pEmptyText">Объявлений пока нет.</span></div><div class="p2p-list" id="p2pOffers" hidden></div></section>
 <section class="screen" id="profile"><div class="profile-card"><span class="mini-avatar" id="bigAvatar">C</span><div><b id="userName">Пользователь</b><div class="muted" id="userTag">@telegram</div></div><span class="arr" style="margin-left:auto">›</span></div>
 <div class="settings-group"><div class="setting"><span class="setting-icon" style="background:#20aee5"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h2v2H7zm8 0h2v2h-2zM7 15h2v2H7zm8-1h2v3h-2zM11 11h2v2h-2z"/></svg></span>Оплата по QR-коду<span class="arr">›</span></div><button type="button" class="setting more-menu-action" onclick="openScreen('p2p')"><span class="setting-icon" style="background:#20aee5"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>P2P Market<span class="arr">›</span></button><div class="setting"><span class="setting-icon" style="background:#20aee5"><svg viewBox="0 0 24 24"><path d="M7 5h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z"/><path d="M8 12h8M12 8v8"/></svg></span>Crypto Pay<span class="arr">›</span></div><div class="setting"><span class="setting-icon" style="background:#20aee5"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h8M8 13h5M8 17h3"/></svg></span>P2C<span class="arr">›</span></div></div>
 <div class="settings-group"><div class="setting"><span class="setting-icon" style="background:#20aee5"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>Информация об аккаунте<span class="arr">›</span></div><div class="setting"><span class="setting-icon" style="background:#20aee5"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span>Верификация <span class="muted" style="margin-left:auto">Не пройдена</span><span class="arr">›</span></div><div class="setting"><span class="setting-icon" style="background:#20aee5"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></span>Безопасность<span class="arr">›</span></div></div>
