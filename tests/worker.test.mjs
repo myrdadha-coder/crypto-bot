@@ -18,7 +18,7 @@ async function makeInitData({ id = 123456789, authDate = Math.floor(Date.now() /
     user: JSON.stringify({ id, first_name: firstName })
   });
   const checkString = [...params.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => k + "=" + v).join("\n");
-  const secret = await hmac(new TextEncoder().encode("WebAppData"), BOT_TOKEN);
+  const secret = await hmac(new TextEncoder().encode(BOT_TOKEN), "WebAppData");
   const hash = [...await hmac(secret, checkString)].map(x => x.toString(16).padStart(2, "0")).join("");
   params.set("hash", hash);
   return params.toString();
