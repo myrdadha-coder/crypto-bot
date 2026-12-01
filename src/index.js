@@ -401,10 +401,10 @@ async function verifyInitData(raw, token) {
 
   const encoder = new TextEncoder();
   const secretKey = await crypto.subtle.importKey(
-    "raw", encoder.encode("WebAppData"),
+    "raw", encoder.encode(token),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
   );
-  const secret = await crypto.subtle.sign("HMAC", secretKey, encoder.encode(token));
+  const secret = await crypto.subtle.sign("HMAC", secretKey, encoder.encode("WebAppData"));
   const key = await crypto.subtle.importKey(
     "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
   );
