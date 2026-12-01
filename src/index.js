@@ -13,11 +13,12 @@ export default {
     if (url.pathname === "/webhook") {
       if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
       if (!env.BOT_TOKEN) return new Response("Bot is not configured", { status: 503 });
-      if (env.TELEGRAM_WEBHOOK_SECRET) {
-        const supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
-        if (!constantTimeEqual(supplied, env.TELEGRAM_WEBHOOK_SECRET)) {
-          return new Response("Unauthorized", { status: 401 });
-        }
+      if (!env.TELEGRAM_WEBHOOK_SECRET) {
+        return new Response("Webhook is not configured", { status: 503 });
+      }
+      const supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
+      if (!constantTimeEqual(supplied, env.TELEGRAM_WEBHOOK_SECRET)) {
+        return new Response("Unauthorized", { status: 401 });
       }
       try {
         const update = await request.json();
