@@ -10,6 +10,29 @@ export default {
       return Response.json({ ok: true, service: "crypto-bot", mode: "virtual" });
     }
 
+    if (url.pathname === "/setup") {
+      if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+      if (!env.BOT_TOKEN || !env.SETUP_KEY || !env.TELEGRAM_WEBHOOK_SECRET) {
+        return Response.json({ error: "Bot setup is not configured" }, { status: 503 });
+      }
+      const supplied = request.headers.get("X-Setup-Key") || "";
+      if (!constantTimeEqual(supplied, env.SETUP_KEY)) {
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      const webhookUrl = new URL("/webhook", url.origin).toString();
+      try {
+        await telegramCall(env, "setWebhook", {
+          url: webhookUrl,
+          secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+          allowed_updates: ["message"],
+          drop_pending_updates: false
+        });
+        return Response.json({ ok: true, webhook: "configured" });
+      } catch {
+        return Response.json({ error: "Telegram webhook setup failed" }, { status: 502 });
+      }
+    }
+
     if (url.pathname === "/webhook") {
       if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
       if (!env.BOT_TOKEN) return new Response("Bot is not configured", { status: 503 });
