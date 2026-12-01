@@ -192,11 +192,10 @@ async function handleUpdate(update, env) {
     };
 
     const welcome =
-      "🔷 <b>Мультивалютный криптокошелёк.</b>\n" +
-      "Покупайте, продавайте, храните, отправляйте криптовалюту и платите ею, когда хотите.\n\n" +
-      "Подписывайтесь на наш канал и вступайте в наш чат.\n\n" +
-      "🍂 Осенний фестиваль с 🔷 <b>Crypto Bot!</b>\n" +
-      "<b>Получить баллы ›</b>";
+      "🔷 <b>Crypto Bot — виртуальный кошелёк.</b>\n" +
+      "Проверяйте интерфейс, тестируйте внутренние переводы, обмен и P2P на виртуальных балансах.\n\n" +
+      "В этой версии нет реальных депозитов, вывода, оплаты, блокчейн-переводов или денежных вознаграждений.\n\n" +
+      "Откройте приложение кнопкой ниже.";
 
     return send(env, userId, welcome, keyboard, "HTML");
   }
@@ -254,7 +253,7 @@ async function handleUpdate(update, env) {
   const back = [appButton("« Назад", "home")];
   const commandViews = {
     "/p2p": {
-      text: "💠 Здесь вы можете купить или продать криптовалюту переводом на карту или электронный кошелёк. Смотреть видеоинструкцию ›",
+      text: "💠 Виртуальный P2P-маркет для проверки объявлений и внутренних балансов. Оплата картой, электронными кошельками и реальные сделки не подключены.",
       rows: [
         [appButton("Открыть P2P Маркет", "p2p")],
         [appButton("Купить", "p2p-buy"), appButton("Продать", "p2p-sell")],
@@ -267,7 +266,7 @@ async function handleUpdate(update, env) {
       text: await walletMessage(env, userId),
       rows: [
         [appButton("Открыть кошелёк", "wallet")],
-        [appButton("Пополнить", "wallet-topup"), appButton("Вывести", "wallet-withdraw")],
+        [appButton("Пополнение (недоступно)", "wallet-topup"), appButton("Вывод (недоступен)", "wallet-withdraw")],
         back
       ]
     },
