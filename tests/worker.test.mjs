@@ -87,3 +87,93 @@ test("valid Telegram initData opens the virtual state endpoint", async () => {
   assert.equal(DB.calls.filter(x => x.method === "run").length, 1);
   assert.equal(DB.calls.filter(x => x.method === "all").length, 3);
 });
+
+test("future-dated Telegram initData is rejected", async () => {
+  const DB = mockDb();
+  const initData = await makeInitData({ authDate: Math.floor(Date.now() / 1000) + 3600 });
+  const response = await worker.fetch(new Request("https://worker.test/api/demo/state", {
+    headers: { "X-Telegram-Init-Data": initData }
+  }), { BOT_TOKEN, DB });
+  assert.equal(response.status, 401);
+  assert.equal(DB.calls.length, 0);
+});
+
+test("transfer rejects self-transfer and malformed recipients before database lookup", async () => {
+  const DB = mockDb();
+  const initData = await makeInitData({ id: 123456789 });
+  const response = await worker.fetch(new Request("https://worker.test/api/demo/transfer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+    body: JSON.stringify({ recipient: "123456789", currency: "USDT", amount: 1 })
+  }), { BOT_TOKEN, DB });
+  assert.equal(response.status, 400);
+  assert.equal(DB.calls.length, 1); // only the authenticated user upsert
+});
+
+test("transfer rejects unsupported currency and invalid precision", async () => {
+  for (const payload of [
+    { recipient: "987654321", currency: "DOGE", amount: 1 },
+    { recipient: "987654321", currency: "USDT", amount: 0.000000001 }
+  ]) {
+    const DB = mockDb();
+    const initData = await makeInitData();
+    const response = await worker.fetch(new Request("https://worker.test/api/demo/transfer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+      body: JSON.stringify(payload)
+    }), { BOT_TOKEN, DB });
+    assert.equal(response.status, 400);
+    assert.equal(DB.calls.length, 1);
+  }
+});
+
+test("swap rejects same asset and invalid amount", async () => {
+  for (const payload of [
+    { from: "USDT", to: "USDT", amount: 1 },
+    { from: "USDT", to: "BTC", amount: -1 }
+  ]) {
+    const DB = mockDb();
+    const initData = await makeInitData();
+    const response = await worker.fetch(new Request("https://worker.test/api/demo/swap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+      body: JSON.stringify(payload)
+    }), { BOT_TOKEN, DB });
+    assert.equal(response.status, 400);
+    assert.equal(DB.calls.length, 1);
+  }
+});
+
+test("P2P offer rejects USDT and invalid price before database mutation", async () => {
+  const DB = mockDb();
+  const initData = await makeInitData();
+  const response = await worker.fetch(new Request("https://worker.test/api/demo/p2p/offer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+    body: JSON.stringify({ currency: "USDT", amount: 1, priceUsd: 1 })
+  }), { BOT_TOKEN, DB });
+  assert.equal(response.status, 400);
+  assert.equal(DB.calls.length, 1);
+});
+
+test("unknown P2P offer cannot be cancelled or purchased", async () => {
+  const initData = await makeInitData();
+  for (const route of ["/api/demo/p2p/cancel", "/api/demo/p2p/buy"]) {
+    const DB = mockDb();
+    const response = await worker.fetch(new Request("https://worker.test" + route, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Telegram-Init-Data": initData },
+      body: JSON.stringify({ offerId: "not-a-real-offer" })
+    }), { BOT_TOKEN, DB });
+    assert.equal(response.status, 404);
+    assert.equal(DB.calls.filter(x => x.method === "run").length, 1);
+    assert.equal(DB.calls.filter(x => x.method === "first").length, 1);
+  }
+});
+
+test("API preflight advertises required request headers", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/api/demo/state", { method: "OPTIONS" }), {});
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assert.match(response.headers.get("Access-Control-Allow-Headers"), /X-Telegram-Init-Data/);
+});
