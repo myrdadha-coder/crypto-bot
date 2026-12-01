@@ -237,3 +237,44 @@ test("Telegram /start registers the menu and sends virtual-only Web App buttons"
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("webhook setup endpoint requires the private setup key", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/setup", {
+    method: "POST",
+    headers: { "X-Setup-Key": "wrong" }
+  }), { BOT_TOKEN, SETUP_KEY: "correct", TELEGRAM_WEBHOOK_SECRET: "webhook-secret" });
+  assert.equal(response.status, 401);
+});
+
+test("authorized setup configures the Telegram webhook without exposing secrets", async () => {
+  const originalFetch = globalThis.fetch;
+  let call;
+  globalThis.fetch = async (url, options = {}) => {
+    call = { url: String(url), options };
+    return new Response(JSON.stringify({ ok: true, result: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/setup", {
+      method: "POST",
+      headers: { "X-Setup-Key": "correct" }
+    }), {
+      BOT_TOKEN,
+      SETUP_KEY: "correct",
+      TELEGRAM_WEBHOOK_SECRET: "webhook-secret"
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, webhook: "configured" });
+    assert.match(call.url, /\/setWebhook$/);
+    const payload = JSON.parse(call.options.body);
+    assert.equal(payload.url, "https://worker.test/webhook");
+    assert.equal(payload.secret_token, "webhook-secret");
+    assert.deepEqual(payload.allowed_updates, ["message"]);
+    assert.equal(payload.drop_pending_updates, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
