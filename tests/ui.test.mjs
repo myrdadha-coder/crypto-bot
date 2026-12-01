@@ -29,11 +29,11 @@ test("all inline JavaScript parses", () => {
 });
 
 test("all inline onclick handlers reference declared functions", () => {
-  const declared = new Set([...html.matchAll(/\\bfunction\\s+([A-Za-z_$][\\w$]*)\\s*\\(/g)].map(match => match[1]));
+  const declared = new Set([...html.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(match => match[1]));
   const ignored = new Set(["confirm", "alert", "prompt"]);
   const calls = new Set();
-  for (const match of html.matchAll(/\\bonclick\\s*=\\s*["']([^"']+)["']/g)) {
-    for (const call of match[1].matchAll(/\\b([A-Za-z_$][\\w$]*)\\s*\\(/g)) {
+  for (const match of html.matchAll(/\bonclick\s*=\s*["']([^"']+)["']/g)) {
+    for (const call of match[1].matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) {
       if (!ignored.has(call[1])) calls.add(call[1]);
     }
   }
@@ -42,7 +42,7 @@ test("all inline onclick handlers reference declared functions", () => {
 });
 
 test("bottom navigation has exactly five working destinations", () => {
-  const buttons = [...html.matchAll(/<button[^>]*class=["'][^"']*navbtn[^"']*["'][^>]*data-screen=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/button>/g)];
+  const buttons = [...html.matchAll(/<button[^>]*class=["'][^"']*navbtn[^"']*["'][^>]*data-screen=["']([^"']+)["'][^>]*>([\s\S]*?)<\/button>/g)];
   assert.equal(buttons.length, 5);
   const screens = new Set([...html.matchAll(/<section[^>]*class=["'][^"']*screen[^"']*["'][^>]*id=["']([^"']+)["']/g)].map(match => match[1]));
   assert.deepEqual(buttons.map(match => match[1]), ["wallet", "market", "exchange", "p2p", "profile"]);
@@ -54,7 +54,7 @@ test("bottom navigation has exactly five working destinations", () => {
 });
 
 test("HTML IDs are unique", () => {
-  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   assert.deepEqual([...new Set(duplicates)], []);
 });
@@ -62,6 +62,6 @@ test("HTML IDs are unique", () => {
 test("external money flows and the USDT game remain unavailable", () => {
   assert.match(html, /Внешнее пополнение не подключено/);
   assert.match(html, /Вывод.*недоступен|Внешние переводы отключены/);
-  assert.match(html, /Игра за USDT[\\s\\S]*?Экран недоступен/);
-  assert.doesNotMatch(html, /api\\/demo\\/(?:deposit|withdraw|order|game)/);
+  assert.match(html, /Игра за USDT[\s\S]*?Экран недоступен/);
+  assert.doesNotMatch(html, /api\/demo\/(?:deposit|withdraw|order|game)/);
 });
