@@ -30,7 +30,7 @@ test("all inline JavaScript parses", () => {
 
 test("all inline onclick handlers reference declared functions", () => {
   const declared = new Set([...html.matchAll(/\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(match => match[1]));
-  const ignored = new Set(["confirm", "alert", "prompt"]);
+  const ignored = new Set(["confirm", "alert", "prompt", "if"]);
   const calls = new Set();
   for (const match of html.matchAll(/\bonclick\s*=\s*["']([^"']+)["']/g)) {
     for (const call of match[1].matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) {
