@@ -174,3 +174,66 @@ test("API preflight advertises required request headers", async () => {
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
   assert.match(response.headers.get("Access-Control-Allow-Headers"), /X-Telegram-Init-Data/);
 });
+
+
+test("Telegram webhook refuses requests when its secret is not configured", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/webhook", {
+    method: "POST",
+    body: JSON.stringify({ update_id: 1 })
+  }), { BOT_TOKEN });
+  assert.equal(response.status, 503);
+});
+
+test("Telegram webhook rejects an incorrect secret before processing updates", async () => {
+  const DB = mockDb();
+  const response = await worker.fetch(new Request("https://worker.test/webhook", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": "wrong-secret" },
+    body: JSON.stringify({ message: { text: "/start", from: { id: 123456789 } } })
+  }), { BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET: "expected-secret", DB });
+  assert.equal(response.status, 401);
+  assert.equal(DB.calls.length, 0);
+});
+
+test("Telegram /start registers the menu and sends virtual-only Web App buttons", async () => {
+  const DB = mockDb();
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    return new Response(JSON.stringify({ ok: true, result: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+  try {
+    const response = await worker.fetch(new Request("https://worker.test/webhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": "expected-secret" },
+      body: JSON.stringify({
+        update_id: 2,
+        message: { text: "/start", from: { id: 123456789, first_name: "Test" } }
+      })
+    }), {
+      BOT_TOKEN,
+      TELEGRAM_WEBHOOK_SECRET: "expected-secret",
+      WEBAPP_URL: "https://example.test/app",
+      DB
+    });
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "ok");
+    assert.equal(DB.calls.filter(call => call.method === "run").length, 1);
+    assert.equal(calls.length, 3);
+    assert.match(calls[0].url, /\/setMyCommands$/);
+    assert.match(calls[1].url, /\/setChatMenuButton$/);
+    assert.match(calls[2].url, /\/sendMessage$/);
+    const sent = JSON.parse(calls[2].options.body);
+    assert.match(sent.text, /виртуальный кошелёк/i);
+    assert.match(sent.text, /нет реальных депозитов/i);
+    const buttons = sent.reply_markup.inline_keyboard.flat();
+    assert.ok(buttons.length >= 5);
+    assert.ok(buttons.every(button => button.web_app?.url.startsWith("https://example.test/app?screen=")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
